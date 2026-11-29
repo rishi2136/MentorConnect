@@ -34,9 +34,6 @@ export const AdminOverviewPage = () => (
     <div className="admin-overview-heading">
       <div>
         <span className="eyebrow">Platform pulse · September 07, 2026</span>
-        <h2>
-          Overview <em>at a glance.</em>
-        </h2>
         <p>Everything important happening across mentorconnect today.</p>
       </div>
       <button className="admin-date-button" type="button">

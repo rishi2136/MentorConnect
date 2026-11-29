@@ -141,7 +141,6 @@ export const MentorTransactionsPage = () => {
     <section className="transactions-page">
       <div className="transactions-header">
         <div className="transactions-header-left">
-          <div className="transactions-title">Transactions</div>
         </div>
         <div className="transactions-tools">
           <label className="transactions-search">

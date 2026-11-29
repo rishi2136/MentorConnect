@@ -8,6 +8,12 @@ declare global {
       email: string;
       fullName: string;
       access: (typeof USER_ROLES)[number][];
+      profilePic?: {
+        url: string;
+        storageKey: string;
+        mimeType: string;
+        size: number;
+      } | null;
     }
   }
 }

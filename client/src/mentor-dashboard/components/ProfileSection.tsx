@@ -7,6 +7,7 @@ import {
 import { useMentorSessionStats } from "../../contexts/useMentorSessionStats";
 import "../MentorDashboard.css";
 import { apiUrl } from "../../config/api";
+import { ProfileImageUpload } from "../../components/ProfileImageUpload";
 
 type ProfileRowProps = {
   left: string;
@@ -26,6 +27,7 @@ type UserData = {
   email: string;
   username: string;
   access: Array<"student" | "mentor" | "admin">;
+  profilePic?: { url: string } | null;
 };
 
 type AvailabilitySlot = {
@@ -54,6 +56,7 @@ type StudentProfileData = {
   yearStart?: number;
   yearEnd?: number;
   course?: string;
+  branch?: string;
   batch?: string;
   experienceSummary?: string;
 };
@@ -103,6 +106,7 @@ export const ProfileSection = () => {
   const [yearStart, setYearStart] = useState<number>(2022);
   const [yearEnd, setYearEnd] = useState<number>(2026);
   const [course, setCourse] = useState("");
+  const [branch, setBranch] = useState("");
   const [batch, setBatch] = useState("");
   const [experienceSummary, setExperienceSummary] = useState("");
 
@@ -164,6 +168,7 @@ export const ProfileSection = () => {
           setYearStart(profile.yearStart ?? 2022);
           setYearEnd(profile.yearEnd ?? 2026);
           setCourse(profile.course ?? "");
+          setBranch(profile.branch ?? "");
           setBatch(profile.batch ?? "");
           setExperienceSummary(profile.experienceSummary ?? "");
         }
@@ -260,6 +265,7 @@ export const ProfileSection = () => {
             yearStart: Number(yearStart),
             yearEnd: Number(yearEnd),
             course: course.trim(),
+            branch: branch.trim(),
             batch: batch.trim(),
             experienceSummary: experienceSummary.trim(),
           };
@@ -347,14 +353,6 @@ export const ProfileSection = () => {
 
   return (
     <div className="profile-page-shell">
-      <div className="profile-page-header">
-        <div className="profile-tab-row">
-          <button type="button" className="profile-tab active">
-            Profile Details
-          </button>
-        </div>
-      </div>
-
       {message && (
         <div
           style={{
@@ -373,15 +371,17 @@ export const ProfileSection = () => {
         <div className="profile-error" role="alert">
           {loadError}
           <button
-            className="button outline small"
+            className="icon-button refresh-button"
             type="button"
+            aria-label="Refresh profile"
+            title="Refresh profile"
             onClick={() => {
               setIsLoading(true);
               setLoadError("");
               setLoadAttempt((attempt) => attempt + 1);
             }}
           >
-            Try again
+            <span aria-hidden="true">↻</span>
           </button>
         </div>
       )}
@@ -389,7 +389,13 @@ export const ProfileSection = () => {
       <div className="profile-content-grid">
         <aside className="profile-sidebar-card">
           <div className="profile-avatar-wrap">
-            <div className="profile-avatar">{avatarLetter}</div>
+            <div className="profile-avatar">
+              {user?.profilePic?.url ? (
+                <img src={user.profilePic.url} alt={`${displayName} profile`} />
+              ) : (
+                avatarLetter
+              )}
+            </div>
           </div>
 
           <h3>{displayName}</h3>
@@ -448,6 +454,21 @@ export const ProfileSection = () => {
               </span>
             </div>
           </div>
+
+          <ProfileImageUpload
+            initialUrl={user?.profilePic?.url}
+            name={displayName}
+            onUploaded={(url) =>
+              setUser((current) =>
+                current ? { ...current, profilePic: { url } } : current,
+              )
+            }
+            onRemoved={() =>
+              setUser((current) =>
+                current ? { ...current, profilePic: null } : current,
+              )
+            }
+          />
 
           <div style={{ marginTop: 24 }}>
             <button
@@ -744,6 +765,19 @@ export const ProfileSection = () => {
                       />
                     </label>
                     <label style={{ display: "block", fontSize: 13 }}>
+                      Branch / Specialization
+                      <input
+                        type="text"
+                        value={branch}
+                        onChange={(e) => setBranch(e.target.value)}
+                        minLength={1}
+                        maxLength={100}
+                        placeholder="e.g. Artificial Intelligence"
+                        required
+                        style={{ width: "100%", padding: 8, marginTop: 4 }}
+                      />
+                    </label>
+                    <label style={{ display: "block", fontSize: 13 }}>
                       Batch
                       <input
                         type="text"
@@ -926,6 +960,10 @@ export const ProfileSection = () => {
                     <ProfileRow
                       left="Course / Major"
                       right={studentProfile?.course || "Not set"}
+                    />
+                    <ProfileRow
+                      left="Branch / Specialization"
+                      right={studentProfile?.branch || "Not set"}
                     />
                     <ProfileRow
                       left="Batch"

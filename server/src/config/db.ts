@@ -1,4 +1,7 @@
+import dns from "node:dns/promises";
+dns.setServers(["1.1.1.1", "8.8.8.8"]);
 import mongoose from "mongoose";
+
 
 export const mongoUri =
   process.env.MONGODB_URI ?? "mongodb://localhost:27017/mentorconnect";

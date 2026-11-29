@@ -4,6 +4,11 @@ import { AudioMeetSessionModel } from "../models/audio-meet-session.model.js";
 import { UserModel } from "../models/user.model.js";
 import { ApiError } from "./api-error.service.js";
 import { DEFAULT_TIME_ZONE } from "../utils/timezone.js";
+import {
+  createEmbedding,
+  embeddingModel,
+  isEmbeddingConfigured,
+} from "./embedding.service.js";
 
 const publicMentorFields =
   "userId yearsOfExperience aboutMe expertise languages skills availability timezone charges isCharged sessionCount isAvailable isFreeSessionEnabled rating ratingCount";
@@ -42,11 +47,50 @@ export async function createMentorProfile(
     profileData.timezone === undefined
       ? DEFAULT_TIME_ZONE
       : validateProfileTimezone(profileData.timezone);
-  return MentorProfileModel.create({
+  const profile = await MentorProfileModel.create({
     userId,
     ...profileData,
     timezone,
   });
+  await refreshMentorSearchData(profile);
+  return profile;
+}
+
+function buildMentorSearchText(
+  profile: {
+    aboutMe?: string | null;
+    expertise?: string[];
+    skills?: string[];
+    languages?: string[];
+    yearsOfExperience?: number;
+  },
+  fullName?: string,
+) {
+  return [
+    fullName,
+    profile.aboutMe,
+    profile.expertise?.join(", "),
+    profile.skills?.join(", "),
+    profile.languages?.join(", "),
+    profile.yearsOfExperience === undefined
+      ? undefined
+      : `${profile.yearsOfExperience} years of experience`,
+  ]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .join("\n");
+}
+
+export async function refreshMentorSearchData(
+  profile: Awaited<ReturnType<typeof getMentorProfile>>,
+) {
+  const user = await UserModel.findById(profile.userId).select("fullName").lean();
+  const searchText = buildMentorSearchText(profile, user?.fullName);
+  profile.searchText = searchText;
+
+  const embedding = await createEmbedding(searchText);
+  profile.searchEmbedding = embedding ?? null;
+  profile.embeddingModel = embedding ? embeddingModel : null;
+  await profile.save();
 }
 
 function defaultMentorProfile(
@@ -105,6 +149,7 @@ export async function updateMentorProfile(
   }
   profile.set(updateData);
   await profile.save();
+  await refreshMentorSearchData(profile);
   return profile;
 }
 
@@ -125,6 +170,7 @@ export async function setFreeSessionEnabled(userId: string, enabled: boolean) {
 
 export type MentorSearchFilters = {
   query?: string | undefined;
+  availableOnly: boolean;
   languages: string[];
   domains: string[];
   minExperience?: number | undefined;
@@ -135,16 +181,18 @@ export type MentorSearchFilters = {
   dayOfWeek?: number | undefined;
   availableFrom?: string | undefined;
   availableTo?: string | undefined;
+  sort: "recommended" | "sessions" | "name";
   page: number;
   limit: number;
 };
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export async function searchMentors(filters: MentorSearchFilters) {
-  const clauses: Record<string, unknown>[] = [{ isAvailable: true }];
+function buildMentorFilterClauses(
+  filters: MentorSearchFilters,
+  useVectorFilter: boolean,
+) {
+  const clauses: Record<string, unknown>[] = filters.availableOnly
+    ? [{ isAvailable: true }]
+    : [];
 
   if (filters.minExperience !== undefined || filters.maxExperience !== undefined) {
     const range: Record<string, number> = {};
@@ -165,22 +213,49 @@ export async function searchMentors(filters: MentorSearchFilters) {
   }
 
   if (filters.languages.length > 0) {
-    clauses.push({ languages: { $in: filters.languages.map((value) => new RegExp(`^${escapeRegExp(value)}$`, "i")) } });
+    clauses.push({
+      languages: {
+        $in: useVectorFilter
+          ? filters.languages
+          : filters.languages.map(
+              (value) => new RegExp(`^${escapeRegExp(value)}$`, "i"),
+            ),
+      },
+    });
   }
 
   if (filters.domains.length > 0) {
-    clauses.push({ expertise: { $in: filters.domains.map((value) => new RegExp(escapeRegExp(value), "i")) } });
+    clauses.push({
+      expertise: {
+        $in: useVectorFilter
+          ? filters.domains
+          : filters.domains.map((value) => new RegExp(escapeRegExp(value), "i")),
+      },
+    });
   }
 
-  if (filters.dayOfWeek !== undefined) {
-    const availability: Record<string, unknown> = {
-      dayOfWeek: filters.dayOfWeek,
-    };
+  if (
+    filters.dayOfWeek !== undefined ||
+    filters.availableFrom !== undefined ||
+    filters.availableTo !== undefined
+  ) {
+    const availability: Record<string, unknown> = {};
+    if (filters.dayOfWeek !== undefined) availability.dayOfWeek = filters.dayOfWeek;
     if (filters.availableFrom) availability.startTime = { $lte: filters.availableFrom };
     if (filters.availableTo) availability.endTime = { $gte: filters.availableTo };
     clauses.push({ availability: { $elemMatch: availability } });
   }
 
+  return clauses;
+}
+
+function asMongoFilter(clauses: Record<string, unknown>[]) {
+  if (clauses.length === 0) return {};
+  return clauses.length === 1 ? clauses[0] : { $and: clauses };
+}
+
+async function buildKeywordFilter(filters: MentorSearchFilters) {
+  const clauses = buildMentorFilterClauses(filters, false);
   if (filters.query) {
     const queryPattern = new RegExp(escapeRegExp(filters.query), "i");
     const matchingUsers = await UserModel.find({ fullName: queryPattern })
@@ -196,19 +271,34 @@ export async function searchMentors(filters: MentorSearchFilters) {
       ],
     });
   }
+  return asMongoFilter(clauses);
+}
 
-  const filter = clauses.length === 1 ? clauses[0] : { $and: clauses };
+async function searchMentorsWithKeywordFilter(filters: MentorSearchFilters) {
+  const filter = await buildKeywordFilter(filters);
   const skip = (filters.page - 1) * filters.limit;
-  const [profiles, total] = await Promise.all([
-    MentorProfileModel.find(filter)
-      .select(publicMentorFields)
-      .populate("userId", "fullName username profilePic")
-      .sort({ rating: -1, ratingCount: -1, yearsOfExperience: -1 })
-      .skip(skip)
-      .limit(filters.limit)
-      .lean(),
-    MentorProfileModel.countDocuments(filter),
-  ]);
+  const sort =
+    filters.sort === "sessions"
+      ? { sessionCount: -1 as const }
+      : { rating: -1 as const, ratingCount: -1 as const, yearsOfExperience: -1 as const };
+  let profiles = await MentorProfileModel.find(filter)
+    .select(publicMentorFields)
+    .populate("userId", "fullName username profilePic")
+    .sort(sort)
+    .skip(skip)
+    .limit(filters.limit)
+    .lean();
+
+  if (filters.sort === "name") {
+    profiles = [...profiles].sort((left, right) =>
+      String((left.userId as { fullName?: string } | null)?.fullName ?? "")
+        .localeCompare(
+          String((right.userId as { fullName?: string } | null)?.fullName ?? ""),
+        ),
+    );
+  }
+
+  const total = await MentorProfileModel.countDocuments(filter);
 
   return {
     profiles,
@@ -216,6 +306,102 @@ export async function searchMentors(filters: MentorSearchFilters) {
     limit: filters.limit,
     total,
   };
+}
+
+async function searchMentorsWithVector(
+  filters: MentorSearchFilters,
+  queryVector: number[],
+) {
+  const hardFilter = asMongoFilter(buildMentorFilterClauses(filters, true));
+  const skip = (filters.page - 1) * filters.limit;
+  const candidateLimit = Math.max(filters.page * filters.limit, filters.limit);
+  const vectorResults = (await MentorProfileModel.aggregate([
+    {
+      $vectorSearch: {
+        index: process.env.VECTOR_SEARCH_INDEX ?? "mentor_vector_index",
+        path: "searchEmbedding",
+        queryVector,
+        numCandidates: Math.max(candidateLimit * 20, 100),
+        limit: candidateLimit,
+        filter: hardFilter,
+      },
+    },
+    {
+      $project: {
+        _id: 1,
+        score: { $meta: "vectorSearchScore" },
+      },
+    },
+  ])) as Array<{ _id: Types.ObjectId; score: number }>;
+
+  if (vectorResults.length === 0) {
+    return searchMentorsWithKeywordFilter(filters);
+  }
+
+  const exactFilter = await buildKeywordFilter(filters);
+  const exactMatches = await MentorProfileModel.find(exactFilter).select("_id").lean();
+  const exactIds = new Set(exactMatches.map((profile) => String(profile._id)));
+  const relevanceResults = [...vectorResults].sort(
+    (left, right) =>
+      right.score + (exactIds.has(String(right._id)) ? 0.15 : 0) -
+      (left.score + (exactIds.has(String(left._id)) ? 0.15 : 0)),
+  );
+  const candidateProfiles = await MentorProfileModel.find({
+    _id: { $in: relevanceResults.map((result) => result._id) },
+  })
+    .select(publicMentorFields)
+    .populate("userId", "fullName username profilePic")
+    .lean();
+  const profileById = new Map(candidateProfiles.map((profile) => [String(profile._id), profile]));
+  const orderedResults =
+    filters.sort === "name"
+      ? [...relevanceResults].sort((left, right) =>
+          String((profileById.get(String(left._id))?.userId as { fullName?: string } | null)?.fullName ?? "")
+            .localeCompare(
+              String((profileById.get(String(right._id))?.userId as { fullName?: string } | null)?.fullName ?? ""),
+            ),
+        )
+      : filters.sort === "sessions"
+        ? [...relevanceResults].sort(
+            (left, right) =>
+              (profileById.get(String(right._id))?.sessionCount ?? 0) -
+              (profileById.get(String(left._id))?.sessionCount ?? 0),
+          )
+        : relevanceResults;
+  const pageResults = orderedResults.slice(skip, skip + filters.limit);
+
+  return {
+    profiles: pageResults
+      .map((result) => profileById.get(String(result._id)))
+      .filter((profile): profile is (typeof candidateProfiles)[number] => Boolean(profile)),
+    page: filters.page,
+    limit: filters.limit,
+    total: await MentorProfileModel.countDocuments(hardFilter),
+  };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function searchMentors(filters: MentorSearchFilters) {
+  if (
+    filters.query?.trim() &&
+    process.env.VECTOR_SEARCH_ENABLED === "true" &&
+    isEmbeddingConfigured()
+  ) {
+    try {
+      const queryVector = await createEmbedding(filters.query.trim());
+      if (queryVector) return await searchMentorsWithVector(filters, queryVector);
+    } catch (error) {
+      console.warn(
+        "Vector mentor search failed; using keyword search instead:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  return searchMentorsWithKeywordFilter(filters);
 }
 
 export async function getPublicMentorProfile(profileId: string) {

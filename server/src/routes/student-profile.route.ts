@@ -34,6 +34,7 @@ studentProfileRouter.get("/me", getMyStudentProfile);
  *   yearStart: number,
  *   yearEnd: number,
  *   course: string,
+ *   branch: string,
  *   batch: string,
  *   resume?: { url: string, storageKey: string, mimeType: string, size: number },
  *   experienceDocuments?: Array<{ url: string, storageKey: string, mimeType: string, size: number }>,

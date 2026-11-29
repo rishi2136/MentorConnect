@@ -159,6 +159,19 @@
   filter: saturate(0.75);
 }
 
+.profile-portrait-placeholder {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 78%;
+  aspect-ratio: 1 / 1.12;
+  margin-left: auto;
+  place-items: center;
+  color: var(--surface);
+  background: var(--green);
+  font: 500 76px "Playfair Display", Georgia, serif;
+}
+
 .portrait-accent {
   position: absolute;
   top: 22px;

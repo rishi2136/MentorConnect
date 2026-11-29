@@ -129,6 +129,14 @@ const studentProfileSchema = new Schema(
       maxlength: 100,
     },
 
+    branch: {
+      type: String,
+      required: [true, "Branch is required"],
+      trim: true,
+      minlength: 1,
+      maxlength: 100,
+    },
+
     batch: {
       type: String,
       required: [true, "Batch is required"],

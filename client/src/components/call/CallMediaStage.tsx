@@ -2,15 +2,22 @@ import { useEffect, useRef, useState } from "react";
 
 type CallMediaStageProps = {
   counterpart: string;
+  localName: string;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  isMicrophoneMuted: boolean;
+  isCameraEnabled: boolean;
 };
 
 export const CallMediaStage = ({
   counterpart,
+  localName,
   localStream,
   remoteStream,
+  isMicrophoneMuted,
+  isCameraEnabled,
 }: CallMediaStageProps) => {
+  const stageRef = useRef<HTMLDivElement>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -18,7 +25,7 @@ export const CallMediaStage = ({
 
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
-  }, [localStream]);
+  }, [isCameraEnabled, localStream]);
 
   useEffect(() => {
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
@@ -42,28 +49,47 @@ export const CallMediaStage = ({
   };
 
   return (
-    <div className="session-call-video-grid">
+    <div className="session-call-video-grid" ref={stageRef}>
       <div className="session-call-video remote">
         <video ref={remoteVideoRef} autoPlay muted playsInline />
         {!remoteStream && <span>Waiting for the other participant…</span>}
-        <small>{counterpart}</small>
+        <div className="session-call-participant-label">
+          <span>{counterpart}</span>
+          <span aria-label="Remote microphone status">♩</span>
+        </div>
       </div>
       <audio ref={remoteAudioRef} autoPlay />
       {audioPlaybackBlocked && remoteStream && (
         <button
-          className="button outline"
+          className="session-call-audio-enable"
           type="button"
           onClick={enableRemoteAudio}
         >
           Enable speaker audio
         </button>
       )}
-      {localStream && (
-        <div className="session-call-video local">
+      <div className="session-call-video local">
+        {localStream && isCameraEnabled ? (
           <video ref={localVideoRef} autoPlay muted playsInline />
-          <small>You</small>
+        ) : (
+          <div className="session-call-camera-off">Camera off</div>
+        )}
+        <div className="session-call-participant-label">
+          <span>{localName}</span>
+          <span aria-label="Local microphone status">
+            {isMicrophoneMuted ? "♩̸" : "♩"}
+          </span>
         </div>
-      )}
+      </div>
+      <button
+        className="session-call-fullscreen"
+        type="button"
+        aria-label="Enter fullscreen"
+        title="Enter fullscreen"
+        onClick={() => void stageRef.current?.requestFullscreen?.()}
+      >
+        ↗
+      </button>
     </div>
   );
 };

@@ -359,9 +359,6 @@ export const SessionsPanel = () => {
       <div className="sessions-heading">
         <div>
           <span className="eyebrow">Your mentoring calendar</span>
-          <h2>
-            {isMentor ? "Student" : "Mentorship"} <em>sessions.</em>
-          </h2>
           <p>
             Keep every conversation, commitment, and follow-up in one place.
           </p>

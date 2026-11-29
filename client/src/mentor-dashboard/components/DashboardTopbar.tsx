@@ -7,9 +7,7 @@ type DashboardTopbarProps = {
   activeItem: string;
   onHomeClick: () => void;
   userName?: string;
-  workspaceLabel?: string;
   onLogout?: () => Promise<void>;
-  onMessagesClick?: () => void;
 };
 
 export const DashboardTopbar = ({
@@ -18,47 +16,30 @@ export const DashboardTopbar = ({
   activeItem,
   onHomeClick,
   userName = "Taylor",
-  workspaceLabel,
   onLogout,
-  onMessagesClick,
 }: DashboardTopbarProps) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const resolvedWorkspaceLabel =
-    workspaceLabel ??
-    (activeItem === "Dashboard" || activeItem === "Overview"
-      ? "Mentor workspace"
-      : "Your workspace");
 
   return (
     <header className="dashboard-topbar">
       <div className="dashboard-greeting">
-        <span className="eyebrow">{resolvedWorkspaceLabel}</span>
-        <h1>
-          Welcome back, {userName} <span aria-hidden="true">👋</span>
-        </h1>
+        <h1>{activeItem}</h1>
       </div>
       <div className="dashboard-tools">
-        <label className="dashboard-search">
-          <span aria-hidden="true">⌕</span>
-          <input placeholder="Search dashboard" aria-label="Search dashboard" />
-        </label>
-        <button className="button outline" type="button" onClick={onHomeClick}>
-          Home
+        <button
+          className="icon-button dashboard-home-button"
+          type="button"
+          onClick={onHomeClick}
+          aria-label="Home"
+          title="Home"
+        >
+          <span aria-hidden="true">⌂</span>
         </button>
-        {onMessagesClick && (
-          <button
-            className="button outline"
-            type="button"
-            onClick={onMessagesClick}
-          >
-            Messages
-          </button>
-        )}
         {onLogout && (
           <button
-            className="button outline"
+            className="dashboard-badge-button dashboard-badge-secondary"
             type="button"
             disabled={isLoggingOut}
             onClick={async () => {
@@ -68,7 +49,7 @@ export const DashboardTopbar = ({
                 await onLogout();
               } catch (error) {
                 setLogoutError(
-                  error instanceof Error ? error.message : "Could not log out."
+                  error instanceof Error ? error.message : "Could not log out.",
                 );
               } finally {
                 setIsLoggingOut(false);

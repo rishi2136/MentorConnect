@@ -1,138 +1,271 @@
 .session-call-page {
-  width: min(1120px, calc(100% - 40px));
-  margin: 56px auto;
-  color: var(--ink);
+  min-height: 100vh;
+  padding: clamp(14px, 3vw, 30px);
+  color: #f6f8f7;
+  background: #dce4df;
 }
 
 .session-call-heading {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  margin-bottom: 24px;
+  width: min(1120px, 100%);
+  margin: 0 auto 12px;
+  gap: 16px;
+}
+
+.session-call-heading .eyebrow {
+  margin-bottom: 4px;
+  color: #426b59;
 }
 
 .session-call-heading h1 {
-  margin: 8px 0;
-  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  margin: 0;
+  color: #12241e;
+  font: 500 clamp(1.25rem, 3vw, 2rem) "Playfair Display", Georgia, serif;
 }
 
-.session-call-heading p,
-.session-call-card p {
-  color: var(--muted);
+.session-call-heading p {
+  margin-top: 5px;
+  color: #52645d;
+  font-size: 0.82rem;
 }
 
 .session-call-card {
+  position: relative;
   display: flex;
-  min-height: 480px;
+  width: min(1120px, 100%);
+  min-height: 0;
+  margin: 0 auto;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding: clamp(20px, 5vw, 48px);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--surface);
-  text-align: center;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px;
+  overflow: hidden;
+  border: 6px solid #18283d;
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgba(42, 66, 91, 0.34), transparent 42%),
+    linear-gradient(315deg, rgba(9, 23, 39, 0.5), transparent 55%),
+    #122136;
+  box-shadow: 0 12px 28px rgba(15, 31, 47, 0.2);
 }
 
 .session-call-video-grid {
   position: relative;
+  display: grid;
   width: 100%;
-  min-height: 300px;
+  height: min(66vh, 610px);
+  min-height: 350px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0c1726;
 }
 
 .session-call-video {
-  position: absolute;
+  position: relative;
+  min-width: 0;
   overflow: hidden;
-  border-radius: 14px;
-  background: #101714;
-}
-
-.session-call-video.remote {
-  inset: 0;
-}
-
-.session-call-video-grid > audio {
-  display: none;
-}
-
-.session-call-video-grid > .button {
-  position: absolute;
-  z-index: 2;
-  top: 16px;
-  left: 16px;
-}
-
-.session-call-video.local {
-  right: 16px;
-  bottom: 16px;
-  width: min(28%, 240px);
-  aspect-ratio: 4 / 3;
-  border: 2px solid var(--surface);
+  background: #d9dee1;
 }
 
 .session-call-video video {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: #d9dee1;
 }
 
 .session-call-video.remote > span {
   position: absolute;
   top: 50%;
   left: 50%;
-  color: #fff;
+  color: #42505a;
   transform: translate(-50%, -50%);
+  white-space: nowrap;
 }
 
-.session-call-video small {
+.session-call-participant-label {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  top: 30px;
+  left: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 60px);
+  padding: 8px 13px;
+  overflow: hidden;
+  border-radius: 999px;
   color: #fff;
-  text-shadow: 0 1px 3px #000;
+  background: rgba(64, 64, 64, 0.65);
+  backdrop-filter: blur(8px);
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.session-call-audio-avatar {
+.session-call-participant-label span:last-child {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.session-call-video.local .session-call-participant-label {
+  right: 30px;
+  left: auto;
+}
+
+.session-call-camera-off {
   display: grid;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: 100%;
   place-items: center;
+  color: #dbe5e1;
+  background: #263844;
+}
+
+.session-call-video-grid > audio {
+  display: none;
+}
+
+.session-call-audio-enable {
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: 20px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(20, 34, 50, 0.85);
+  font-size: 0.75rem;
+}
+
+.session-call-fullscreen {
+  position: absolute;
+  z-index: 2;
+  top: 30px;
+  right: 30px;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 0;
   border-radius: 50%;
-  background: var(--green);
-  color: var(--surface);
-  font-size: 3rem;
+  color: #fff;
+  background: rgba(20, 34, 50, 0.85);
+  font-size: 1.2rem;
+}
+
+.session-call-timer {
+  position: absolute;
+  bottom: 28px;
+  left: 32px;
+  color: #e9efed;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .session-call-status {
   display: flex;
   align-items: center;
-  gap: 9px;
-  color: var(--muted);
-  font-size: 0.9rem;
+  justify-content: center;
+  gap: 8px;
+  color: #c3d0cb;
+  font-size: 0.78rem;
 }
 
 .session-call-status > span {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #a4aca7;
 }
 
 .session-call-status > span.connected {
-  background: #319568;
+  background: #6bd39a;
 }
 
 .session-call-status > span.disconnected {
-  background: #c07845;
+  background: #e19a6d;
+}
+
+.session-call-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+}
+
+.session-call-control-button {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgba(224, 235, 231, 0.08);
+  border-radius: 6px;
+  color: #f4f7f6;
+  background: #24364d;
+  font: 600 1.1rem/1 "DM Sans", sans-serif;
+}
+
+.session-call-control-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.session-call-control-button:hover:not(:disabled),
+.session-call-fullscreen:hover,
+.session-call-audio-enable:hover {
+  background: #304864;
+}
+
+.session-call-control-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.session-call-end {
+  width: 54px;
+  color: #fff;
+  background: #e2392f;
+  font-size: 0.78rem;
+}
+
+.session-call-end svg {
+  transform: rotate(135deg);
+}
+
+.session-call-end:hover:not(:disabled) {
+  background: #c92e28;
+}
+
+.session-call-join {
+  background: #426b59;
 }
 
 .session-call-notice,
 .session-call-error,
-.session-call-privacy {
-  max-width: 640px;
+.session-call-privacy,
+.session-call-device-test {
+  width: min(680px, 100%);
+  margin: 0 auto;
+  color: #c3d0cb;
+  text-align: center;
   line-height: 1.5;
+}
+
+.session-call-error {
+  color: #ffaaa5;
 }
 
 .session-call-device-test {
@@ -141,46 +274,114 @@
   gap: 8px;
 }
 
-.session-call-device-test-success {
-  max-width: 640px;
-  margin: 0;
-  color: #26704e !important;
-  line-height: 1.5;
-}
-
-.session-call-error {
-  color: #b42318 !important;
-}
-
-.session-call-controls {
-  display: flex;
+.session-call-badge-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid rgba(224, 235, 231, 0.2);
+  border-radius: 999px;
+  color: #edf4f1;
+  background: #24364d;
+  font: 600 0.72rem/1 "DM Sans", sans-serif;
+  transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
 
-.session-call-end {
-  background: #b42318;
+.session-call-badge-button:hover:not(:disabled) {
+  border-color: rgba(224, 235, 231, 0.42);
+  background: #304864;
+}
+
+.session-call-badge-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.session-call-device-test-success {
+  color: #9be0b8 !important;
+}
+
+.session-call-back-home {
+  align-self: center;
+  min-height: 36px;
+  padding: 9px 18px;
+  border: 1px solid rgba(224, 235, 231, 0.24);
+  border-radius: 999px;
+  color: #f4f7f6;
+  background: #24364d;
+  font: 600 0.75rem/1 "DM Sans", sans-serif;
+}
+
+.session-call-back-home:hover {
+  border-color: rgba(224, 235, 231, 0.45);
+  background: #304864;
 }
 
 .session-call-privacy {
-  font-size: 0.82rem;
+  font-size: 0.75rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .session-call-page {
-    width: min(100% - 24px, 1120px);
-    margin: 28px auto;
+    padding: 10px;
   }
 
   .session-call-heading {
+    align-items: flex-start;
     flex-direction: column;
   }
 
+  .session-call-video-grid {
+    height: min(70vh, 560px);
+    min-height: 420px;
+  }
+
+  .session-call-participant-label {
+    top: 14px;
+    left: 14px;
+    max-width: calc(100% - 28px);
+    padding: 7px 10px;
+    font-size: 0.75rem;
+  }
+
+  .session-call-video.local .session-call-participant-label {
+    right: 14px;
+    left: auto;
+  }
+
+  .session-call-fullscreen {
+    top: 14px;
+    right: 14px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .session-call-timer {
+    bottom: 22px;
+    left: 22px;
+  }
+}
+
+@media (max-width: 480px) {
   .session-call-card {
-    min-height: 400px;
+    padding: 8px;
+    border-width: 4px;
   }
 
   .session-call-video-grid {
-    min-height: 240px;
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(220px, 1fr));
+  }
+
+  .session-call-controls {
+    gap: 6px;
+  }
+
+  .session-call-control-button {
+    width: 42px;
+    height: 42px;
   }
 }

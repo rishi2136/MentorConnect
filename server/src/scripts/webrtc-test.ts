@@ -95,6 +95,7 @@ async function createTestCall() {
         yearStart: new Date().getFullYear(),
         yearEnd: new Date().getFullYear() + 1,
         course: "WebRTC Test Course",
+        branch: "WebRTC Test Branch",
         batch: "Test",
       }),
       MentorProfileModel.create({

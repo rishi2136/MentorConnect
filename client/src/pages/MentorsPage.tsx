@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { AuthMode } from "../App";
 import { MentorCard } from "../components/MentorCard";
 import type { Mentor } from "../data/mentors";
+import {
+  mapMentorProfile,
+  type ApiMentorProfile,
+} from "../data/mentor-api";
 import { useMentorSessionStats } from "../contexts/useMentorSessionStats";
 import "./MentorsPage.css";
 import { apiUrl } from "../config/api";
@@ -9,35 +13,6 @@ import { apiUrl } from "../config/api";
 type MentorsPageProps = {
   onAuthOpen: (mode: AuthMode) => void;
   onMentorSelect: (mentor: Mentor) => void;
-};
-
-// Shape of populated mentor profiles returned from GET /api/mentors/search
-type ApiMentorProfile = {
-  _id: string;
-  userId?: {
-    _id: string;
-    fullName: string;
-    username: string;
-    profilePic?: { url: string };
-  };
-  yearsOfExperience: number;
-  aboutMe?: string;
-  expertise?: string[];
-  languages?: string[];
-  skills?: string[];
-  charges?: number;
-  isCharged?: boolean;
-  isFreeSessionEnabled?: boolean;
-  isAvailable?: boolean;
-  rating?: number;
-  ratingCount?: number;
-  sessionCount?: number;
-  timezone?: string;
-  availability?: Array<{
-    dayOfWeek: number;
-    startTime: string;
-    endTime: string;
-  }>;
 };
 
 export const MentorsPage = ({
@@ -49,10 +24,29 @@ export const MentorsPage = ({
   const [query, setQuery] = useState("");
   const [specialty, setSpecialty] = useState("All specialties");
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortBy, setSortBy] = useState("recommended");
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
+  const [minExperience, setMinExperience] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [minRating, setMinRating] = useState("");
+  const [draftMinExperience, setDraftMinExperience] = useState("");
+  const [draftMaxPrice, setDraftMaxPrice] = useState("");
+  const [draftMinRating, setDraftMinRating] = useState("");
+  const [dayOfWeek, setDayOfWeek] = useState("");
+  const [availableFrom, setAvailableFrom] = useState("");
+  const [availableTo, setAvailableTo] = useState("");
+  const [draftAvailableFrom, setDraftAvailableFrom] = useState("");
+  const [draftAvailableTo, setDraftAvailableTo] = useState("");
   const [apiMentors, setApiMentors] = useState<Mentor[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => clearTimeout(timeout);
+  }, [query]);
 
   /**
    * Fetch mentors from the backend API: GET /api/mentors/search
@@ -65,8 +59,16 @@ export const MentorsPage = ({
       setSearchError("");
       try {
         const params = new URLSearchParams();
-        if (query.trim()) params.append("q", query.trim());
+        if (debouncedQuery) params.append("q", debouncedQuery);
+        params.append("availableOnly", String(availableOnly));
         if (specialty !== "All specialties") params.append("domain", specialty);
+        if (minExperience) params.append("minExperience", minExperience);
+        if (maxPrice) params.append("maxPrice", maxPrice);
+        if (minRating) params.append("minRating", minRating);
+        if (dayOfWeek) params.append("dayOfWeek", dayOfWeek);
+        if (availableFrom) params.append("availableFrom", availableFrom);
+        if (availableTo) params.append("availableTo", availableTo);
+        params.append("sort", sortBy);
 
         const response = await fetch(apiUrl(`/api/mentors/search?${params.toString()}`));
         if (!response.ok) throw new Error("Search request failed");
@@ -77,37 +79,7 @@ export const MentorsPage = ({
         };
 
         if (isActive) {
-          // Map backend documents to Mentor UI shape
-          const mapped: Mentor[] = (data.profiles || []).map((profile, index) => {
-            const domain = profile.expertise?.[0] || "General Mentoring";
-            const mentorName = profile.userId?.fullName || "Registered Mentor";
-            return {
-              id: profile._id,
-              profileId: profile._id,
-              name: mentorName,
-              role: profile.expertise?.slice(0, 2).join(" & ") || "Specialist",
-              company: "MentorConnect",
-              specialty: domain,
-              location: "Online",
-              experience: `${profile.yearsOfExperience} years`,
-              rating: profile.rating ?? 0,
-              ratingCount: profile.ratingCount ?? 0,
-              sessions: profile.sessionCount ?? 0,
-              image:
-                profile.userId?.profilePic?.url ||
-                `https://i.pravatar.cc/160?img=${(index % 60) + 10}`,
-              available:
-                (profile.isAvailable ?? true) &&
-                Boolean(profile.availability?.length),
-              charges: profile.charges,
-              isFreeSessionEnabled: profile.isFreeSessionEnabled,
-              aboutMe: profile.aboutMe,
-              timezone: profile.timezone,
-              availability: profile.availability ?? [],
-              expertise: profile.expertise ?? [],
-              skills: profile.skills ?? [],
-            };
-          });
+          const mapped: Mentor[] = (data.profiles || []).map(mapMentorProfile);
 
           setMentorSessionCounts(
             Object.fromEntries(
@@ -132,15 +104,25 @@ export const MentorsPage = ({
       }
     };
 
-    const timeout = setTimeout(() => {
-      void fetchApiMentors();
-    }, 200);
+    void fetchApiMentors();
 
     return () => {
       isActive = false;
-      clearTimeout(timeout);
     };
-  }, [query, specialty, retryCount, setMentorSessionCounts]);
+  }, [
+    debouncedQuery,
+    specialty,
+    minExperience,
+    maxPrice,
+    minRating,
+    dayOfWeek,
+    availableFrom,
+    availableTo,
+    availableOnly,
+    sortBy,
+    retryCount,
+    setMentorSessionCounts,
+  ]);
 
   // Compute specialties from real database mentors only
   const availableSpecialties = useMemo(() => {
@@ -151,30 +133,54 @@ export const MentorsPage = ({
     return ["All specialties", ...list];
   }, [apiMentors]);
 
-  // Apply client-side filters (name search + specialty + availability)
-  const filteredMentors = useMemo(
+  const displayedMentors = useMemo(
     () =>
-      apiMentors
-        .map((mentor) => ({
-          ...mentor,
-          sessions: mentor.profileId
-            ? mentorSessionCounts[mentor.profileId] ?? mentor.sessions
-            : mentor.sessions,
-        }))
-        .filter((mentor) => {
-          const matchesQuery =
-            `${mentor.name} ${mentor.role} ${mentor.company} ${mentor.specialty}`
-              .toLowerCase()
-              .includes(query.toLowerCase());
-          return (
-            matchesQuery &&
-            (specialty === "All specialties" ||
-              mentor.specialty === specialty) &&
-            (!availableOnly || mentor.available)
-          );
-        }),
-    [apiMentors, mentorSessionCounts, query, specialty, availableOnly],
+      apiMentors.map((mentor) => ({
+        ...mentor,
+        sessions: mentor.profileId
+          ? mentorSessionCounts[mentor.profileId] ?? mentor.sessions
+          : mentor.sessions,
+      })),
+    [apiMentors, mentorSessionCounts],
   );
+
+  const hasActiveFilters = Boolean(
+    query ||
+      specialty !== "All specialties" ||
+      availableOnly ||
+      sortBy !== "recommended" ||
+      minExperience ||
+      maxPrice ||
+      minRating ||
+      dayOfWeek ||
+      availableFrom ||
+      availableTo,
+  );
+
+  const clearAllFilters = () => {
+    setQuery("");
+    setSpecialty("All specialties");
+    setAvailableOnly(false);
+    setSortBy("recommended");
+    setMinExperience("");
+    setMaxPrice("");
+    setMinRating("");
+    setDraftMinExperience("");
+    setDraftMaxPrice("");
+    setDraftMinRating("");
+    setDayOfWeek("");
+    setAvailableFrom("");
+    setAvailableTo("");
+    setDraftAvailableFrom("");
+    setDraftAvailableTo("");
+    setIsFilterPanelOpen(false);
+  };
+
+  const timingRangeReady =
+    (!draftAvailableFrom && !draftAvailableTo) ||
+    (Boolean(draftAvailableFrom) &&
+      Boolean(draftAvailableTo) &&
+      draftAvailableFrom < draftAvailableTo);
 
   return (
     <section className="directory-section">
@@ -213,6 +219,15 @@ export const MentorsPage = ({
             <option key={item}>{item}</option>
           ))}
         </select>
+        <select
+          value={sortBy}
+          onChange={(event) => setSortBy(event.target.value)}
+          aria-label="Sort mentors"
+        >
+          <option value="recommended">Sort: Recommended</option>
+          <option value="sessions">Sort: Most sessions</option>
+          <option value="name">Sort: Name A–Z</option>
+        </select>
         <label className="availability-filter">
           <input
             type="checkbox"
@@ -221,13 +236,169 @@ export const MentorsPage = ({
           />{" "}
           Available now
         </label>
+        <select
+          className="mentor-inline-filter"
+          value={dayOfWeek}
+          onChange={(event) => setDayOfWeek(event.target.value)}
+          aria-label="Available day"
+        >
+          <option value="">Any day</option>
+          <option value="0">Sunday</option>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+        </select>
+        <label className="mentor-inline-filter">
+          From
+          <input
+            type="time"
+            aria-label="Available from"
+            value={draftAvailableFrom}
+            onChange={(event) => setDraftAvailableFrom(event.target.value)}
+          />
+        </label>
+        <label className="mentor-inline-filter">
+          Until
+          <input
+            type="time"
+            aria-label="Available until"
+            value={draftAvailableTo}
+            onChange={(event) => setDraftAvailableTo(event.target.value)}
+          />
+        </label>
+        <button
+          className="mentor-time-apply"
+          type="button"
+          onClick={() => {
+            setAvailableFrom(draftAvailableFrom);
+            setAvailableTo(draftAvailableTo);
+          }}
+          disabled={!timingRangeReady}
+        >
+          Apply time
+        </button>
+        <button
+          className="mentor-filter-toggle"
+          type="button"
+          aria-expanded={isFilterPanelOpen}
+          aria-controls="mentor-filter-panel"
+          onClick={() => {
+            setDraftMinExperience(minExperience);
+            setDraftMaxPrice(maxPrice);
+            setDraftMinRating(minRating);
+            setDraftAvailableFrom(availableFrom);
+            setDraftAvailableTo(availableTo);
+            setIsFilterPanelOpen((isOpen) => !isOpen);
+          }}
+        >
+          Filters <span aria-hidden="true">⌄</span>
+        </button>
       </div>
+      {hasActiveFilters && (
+        <button
+          className="mentor-filter-clear mentor-filter-clear-header"
+          type="button"
+          onClick={clearAllFilters}
+        >
+          Clear filters
+        </button>
+      )}
+      {isFilterPanelOpen && (
+        <div className="mentor-filter-panel" id="mentor-filter-panel">
+          <div className="mentor-range-group">
+            <div className="mentor-range-heading">
+              <span>Experience</span>
+              <output>{draftMinExperience || "0"}+ years</output>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="40"
+              value={draftMinExperience || "0"}
+              aria-label="Minimum years of experience"
+              onChange={(event) => setDraftMinExperience(event.target.value === "0" ? "" : event.target.value)}
+            />
+          </div>
+          <div className="mentor-range-group">
+            <div className="mentor-range-heading">
+              <span>Session price</span>
+              <output>{draftMaxPrice ? `Up to $${draftMaxPrice}` : "Any price"}</output>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="500"
+              step="5"
+              value={draftMaxPrice || "500"}
+              aria-label="Maximum session price"
+              onChange={(event) => setDraftMaxPrice(event.target.value === "500" ? "" : event.target.value)}
+            />
+          </div>
+          <label className="mentor-rating-filter">
+            <span>Minimum rating</span>
+            <output>{draftMinRating ? `${draftMinRating}+` : "Any rating"}</output>
+            <input
+              type="range"
+              min="0"
+              max="5"
+              step="0.5"
+              value={draftMinRating || "0"}
+              aria-label="Minimum rating"
+              onChange={(event) => setDraftMinRating(event.target.value === "0" ? "" : event.target.value)}
+            />
+          </label>
+          <div className="mentor-filter-panel-actions">
+            <button
+              className="mentor-filter-clear"
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setSpecialty("All specialties");
+                setAvailableOnly(false);
+                setSortBy("recommended");
+                setMinExperience("");
+                setMaxPrice("");
+                setMinRating("");
+                setDraftMinExperience("");
+                setDraftMaxPrice("");
+                setDraftMinRating("");
+                setDayOfWeek("");
+                setAvailableFrom("");
+                setAvailableTo("");
+                setDraftAvailableFrom("");
+                setDraftAvailableTo("");
+                setIsFilterPanelOpen(false);
+              }}
+            >
+              Clear filters
+            </button>
+            <button
+              className="mentor-filter-apply"
+              type="button"
+              onClick={() => {
+                setMinExperience(draftMinExperience);
+                setMaxPrice(draftMaxPrice);
+                setMinRating(draftMinRating);
+                setIsFilterPanelOpen(false);
+              }}
+            >
+              Apply filters
+            </button>
+          </div>
+        </div>
+      )}
       <div className="results-meta">
         <span>
-          <strong>{filteredMentors.length}</strong> mentors found
+          <strong>{displayedMentors.length}</strong> mentors found
           {isLoading && " (searching...)"}
         </span>
-        <span>
+        <span className="mentor-sort-label">
+          Sorted by <strong>{sortBy === "sessions" ? "Most sessions" : sortBy === "name" ? "Name A–Z" : "Recommended"}</strong>
+        </span>
+        <span className="mentor-sort-legacy" aria-hidden="true">
           Sorted by <strong>Recommended</strong>⌄
         </span>
       </div>
@@ -244,9 +415,9 @@ export const MentorsPage = ({
             Try again
           </button>
         </div>
-      ) : filteredMentors.length > 0 ? (
+      ) : displayedMentors.length > 0 ? (
         <div className="mentor-grid">
-          {filteredMentors.map((mentor) => (
+          {displayedMentors.map((mentor) => (
             <MentorCard
               key={mentor.id}
               mentor={mentor}
@@ -259,11 +430,11 @@ export const MentorsPage = ({
           <span>⌕</span>
           <h2>No mentors found</h2>
           <p>
-            {query || specialty !== "All specialties" || availableOnly
+            {query || specialty !== "All specialties" || availableOnly || minExperience || maxPrice || minRating || dayOfWeek || availableFrom || availableTo
               ? "Try a different search or clear your filters."
               : "No mentors are registered on the platform yet."}
           </p>
-          {(query || specialty !== "All specialties" || availableOnly) && (
+          {(query || specialty !== "All specialties" || availableOnly || minExperience || maxPrice || minRating || dayOfWeek || availableFrom || availableTo) && (
             <button
               className="button outline"
               type="button"
@@ -271,6 +442,19 @@ export const MentorsPage = ({
                 setQuery("");
                 setSpecialty("All specialties");
                 setAvailableOnly(false);
+                setMinExperience("");
+                setMaxPrice("");
+                setMinRating("");
+                setDraftMinExperience("");
+                setDraftMaxPrice("");
+                setDraftMinRating("");
+                setDayOfWeek("");
+                setAvailableFrom("");
+                setAvailableTo("");
+                setDraftAvailableFrom("");
+                setDraftAvailableTo("");
+                setSortBy("recommended");
+                setIsFilterPanelOpen(false);
               }}
             >
               Clear filters

@@ -15,7 +15,7 @@ export type Assignment = { title: string; detail: string; status: string; tone: 
 
 export const activities = [7, 11, 8, 14, 10, 6, 11];
 export const activityDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-export const dashboardNavItems: NavItem[] = ["Dashboard", "My classes", "Chat", "Sessions", "Transactions", "Services", "Profile", "Community", "Settings"];
+export const dashboardNavItems: NavItem[] = ["Dashboard", "Profile", "Sessions", "Chat", "My classes", "Services", "Transactions", "Community", "Settings"];
 export const schedule: ScheduleItem[] = [
   { title: "Design System", type: "Lecture - Class", tone: "peach", icon: "▦" },
   { title: "Typography", type: "Group - Test", tone: "lavender", icon: "♧" },

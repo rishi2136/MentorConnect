@@ -54,9 +54,7 @@ export const StudentDashboard = ({
           onThemeToggle={onThemeToggle}
           onHomeClick={onHomeClick}
           userName={userName}
-          workspaceLabel="Student workspace"
           onLogout={onLogout}
-          onMessagesClick={() => setActiveItem("Messages")}
         />
 
         {activeItem === "Overview" && (

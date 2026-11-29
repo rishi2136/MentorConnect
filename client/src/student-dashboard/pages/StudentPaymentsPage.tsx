@@ -3,7 +3,6 @@ export const StudentPaymentsPage = () => (
     <div className="payments-header-row">
       <div>
         <span className="eyebrow">Payment History</span>
-        <h2>Your transactions</h2>
       </div>
     </div>
 

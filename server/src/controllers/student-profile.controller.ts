@@ -15,6 +15,7 @@ const studentProfileFields = [
   "yearStart",
   "yearEnd",
   "course",
+  "branch",
   "batch",
   "resume",
   "experienceDocuments",

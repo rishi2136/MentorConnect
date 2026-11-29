@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import "./StudentOnboardingPage.css";
 import { apiUrl } from "../../config/api";
+import { ProfileImageUpload } from "../../components/ProfileImageUpload";
 
 type StudentOnboardingPageProps = {
   onComplete: () => void;
@@ -11,6 +12,7 @@ type StudentProfileInput = {
   yearStart: number;
   yearEnd: number;
   course: string;
+  branch: string;
   batch: string;
   experienceSummary: string;
 };
@@ -20,6 +22,7 @@ export const StudentOnboardingPage = ({
 }: StudentOnboardingPageProps) => {
   const currentYear = new Date().getFullYear();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
   const [error, setError] = useState("");
   const [yearStart, setYearStart] = useState(currentYear);
 
@@ -34,6 +37,7 @@ export const StudentOnboardingPage = ({
       yearStart: Number(formData.get("yearStart")),
       yearEnd: Number(formData.get("yearEnd")),
       course: String(formData.get("course") ?? "").trim(),
+      branch: String(formData.get("branch") ?? "").trim(),
       batch: String(formData.get("batch") ?? "").trim(),
       experienceSummary: String(formData.get("experienceSummary") ?? "").trim(),
     };
@@ -51,7 +55,7 @@ export const StudentOnboardingPage = ({
           result.message ?? "Could not save your student profile.",
         );
       }
-      onComplete();
+      setProfileSaved(true);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -62,6 +66,30 @@ export const StudentOnboardingPage = ({
       setIsSubmitting(false);
     }
   };
+
+  if (profileSaved) {
+    return (
+      <main className="student-onboarding">
+        <section className="student-onboarding-card">
+          <div className="student-onboarding-intro">
+            <span className="eyebrow">Profile created successfully</span>
+            <h1>Add a profile <em>image.</em></h1>
+            <p>
+              This is optional. You can add one now or continue with the
+              generic profile placeholder and update it later.
+            </p>
+          </div>
+          <ProfileImageUpload name="Student" />
+          <div className="student-onboarding-footer">
+            <p>Your profile image can be changed or removed later.</p>
+            <button className="button" type="button" onClick={onComplete}>
+              Continue to dashboard <span aria-hidden="true">â†’</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="student-onboarding">
@@ -104,6 +132,18 @@ export const StudentOnboardingPage = ({
                 minLength={2}
                 maxLength={100}
                 placeholder="e.g. B.Tech in Computer Science"
+                required
+              />
+            </label>
+
+            <label>
+              Branch or specialization
+              <input
+                name="branch"
+                type="text"
+                minLength={1}
+                maxLength={100}
+                placeholder="e.g. Artificial Intelligence"
                 required
               />
             </label>

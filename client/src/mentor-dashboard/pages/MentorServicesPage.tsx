@@ -97,7 +97,6 @@ export const MentorServicesPage = () => {
       <div className="services-header-row">
         <div>
           <span className="eyebrow">Mentor Services</span>
-          <h2>{isCreating ? "Create your mentoring service" : "Your mentoring services"}</h2>
         </div>
         <button
           type="button"

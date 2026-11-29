@@ -95,7 +95,6 @@ export const AdminCandidatesPage = () => {
       <div className="admin-page-heading">
         <div>
           <span className="eyebrow">Community management</span>
-          <h2>Candidate listing</h2>
           <p>Keep track of everyone growing with mentorconnect.</p>
         </div>
         <button className="admin-action-button" type="button">

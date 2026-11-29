@@ -8,8 +8,24 @@ import {
   signup,
 } from "../controllers/user.controller.js";
 import { requireAuthentication } from "../middleware/auth.middleware.js";
+import multer from "multer";
+import {
+  deleteProfilePicture,
+  uploadProfilePicture,
+} from "../controllers/user.controller.js";
+import { PROFILE_IMAGE_MAX_BYTES } from "../services/profile-picture.service.js";
 
 const userRouter = Router();
+const profilePictureUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: PROFILE_IMAGE_MAX_BYTES },
+  fileFilter: (_req, file, callback) => {
+    callback(
+      null,
+      ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype),
+    );
+  },
+});
 
 /**
  * POST /api/users/signup
@@ -50,6 +66,18 @@ userRouter.post("/logout", requireAuthentication, logout);
  * Response: 200 OK with { user: { id, username, email, fullName, access } }
  */
 userRouter.get("/me", requireAuthentication, getCurrentUser);
+
+userRouter.put(
+  "/me/profile-picture",
+  requireAuthentication,
+  profilePictureUpload.single("image"),
+  uploadProfilePicture,
+);
+userRouter.delete(
+  "/me/profile-picture",
+  requireAuthentication,
+  deleteProfilePicture,
+);
 
 /**
  * GET /api/users/auth/google

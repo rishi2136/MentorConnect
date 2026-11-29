@@ -1,9 +1,13 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import type { AuthMode } from "../App";
 import type { AuthenticatedUser } from "../components/AuthModal";
 import { SiteFooter } from "../components/SiteFooter";
 import type { Mentor } from "../data/mentors";
+import {
+  mapMentorProfile,
+  type ApiMentorProfile,
+} from "../data/mentor-api";
 import { useMentorSessionStats } from "../contexts/useMentorSessionStats";
 import {
   dateTimeInputToInstant,
@@ -42,13 +46,15 @@ function getBookingTimePreview(
 }
 
 export const MentorProfilePage = ({
-  mentor,
+  mentor: selectedMentor,
   onBack,
   onHomeClick,
   onAuthOpen,
   currentUser,
 }: MentorProfilePageProps) => {
   const navigate = useNavigate();
+  const { mentorProfileId } = useParams<{ mentorProfileId: string }>();
+  const profileId = mentorProfileId ?? selectedMentor?.profileId;
   const { mentorSessionCounts } = useMentorSessionStats();
 
   // Booking modal state (hooks must be declared before any early return)
@@ -61,7 +67,58 @@ export const MentorProfilePage = ({
   const [bookingError, setBookingError] = useState("");
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [bookingSessionId, setBookingSessionId] = useState("");
+  const [profileMentor, setProfileMentor] = useState<Mentor | null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [profileErrorId, setProfileErrorId] = useState<string | null>(null);
   const [inputTimezone] = useState(getBrowserTimeZone);
+  useEffect(() => {
+    let isActive = true;
+
+    if (!profileId) return;
+
+    const fetchMentorProfile = async () => {
+      try {
+        const response = await fetch(apiUrl(`/api/mentors/${profileId}`));
+        const result = (await response.json()) as {
+          profile?: ApiMentorProfile;
+          message?: string;
+        };
+        if (!response.ok || !result.profile) {
+          throw new Error(result.message ?? "Could not load mentor profile.");
+        }
+        if (isActive) {
+          setProfileMentor(mapMentorProfile(result.profile));
+        }
+      } catch (error) {
+        if (isActive) {
+          setProfileErrorId(profileId);
+          setProfileError(
+            error instanceof Error
+              ? error.message
+              : "Could not load mentor profile.",
+          );
+        }
+      }
+    };
+
+    void fetchMentorProfile();
+    return () => {
+      isActive = false;
+    };
+  }, [profileId]);
+
+  const profileMentorForSelection =
+    profileMentor?.profileId === profileId
+      ? profileMentor
+      : null;
+  const profileErrorForSelection =
+    profileErrorId === profileId ? profileError : "";
+  const profileLoading = Boolean(
+    profileId &&
+      !profileMentorForSelection &&
+      !profileErrorForSelection,
+  );
+  const mentor = profileMentorForSelection ?? selectedMentor;
   const availabilityTimezone = mentor?.timezone || DEFAULT_TIME_ZONE;
   const availabilityOptions = useMemo(
     () =>
@@ -86,6 +143,14 @@ export const MentorProfilePage = ({
         <button className="button" type="button" onClick={onBack}>
           ← Browse mentors
         </button>
+      </section>
+    );
+  }
+
+  if (profileLoading && !profileMentor) {
+    return (
+      <section className="profile-content" aria-live="polite">
+        <p>Loading mentor profile...</p>
       </section>
     );
   }
@@ -184,13 +249,15 @@ export const MentorProfilePage = ({
           ← Back to mentors
         </button>
         <div className="profile-hero-copy">
-          <span className="eyebrow">{mentor.specialty} mentor</span>
+          {mentor.specialty && (
+            <span className="eyebrow">{mentor.specialty} mentor</span>
+          )}
           <h1>
             Learn from <em>{mentor.name}.</em>
           </h1>
-          <p>
+          {(mentor.role || mentor.experience) && <p>
             {mentor.role} · {mentor.experience} of experience
-          </p>
+          </p>}
           <div className="profile-rating">
             <strong>
               {mentor.ratingCount
@@ -203,7 +270,7 @@ export const MentorProfilePage = ({
                 : "No reviews yet"}
             </span>
             <span>·</span>
-            <span>{mentor.location}</span>
+          {mentor.location && <span>{mentor.location}</span>}
             {mentor.charges !== undefined && (
               <>
                 <span>·</span>
@@ -240,7 +307,13 @@ export const MentorProfilePage = ({
         </div>
         <div className="profile-portrait">
           <div className="portrait-accent" />
-          <img src={mentor.image} alt={mentor.name} />
+          {mentor.image ? (
+            <img src={mentor.image} alt={mentor.name} />
+          ) : (
+            <div className="profile-portrait-placeholder" aria-label="Profile image placeholder">
+              {mentor.name.charAt(0).toUpperCase()}
+            </div>
+          )}
         </div>
       </section>
 
@@ -252,15 +325,14 @@ export const MentorProfilePage = ({
             <br />
             <em>moves you forward.</em>
           </h2>
-          <p>
-            {mentor.aboutMe ||
-              "This mentor has not added an introduction yet."}
-          </p>
+          {mentor.aboutMe && <p>{mentor.aboutMe}</p>}
           <div className="profile-stats">
-            <div>
-              <strong>{mentor.experience}</strong>
-              <span>Experience</span>
-            </div>
+            {mentor.experience && (
+              <div>
+                <strong>{mentor.experience}</strong>
+                <span>Experience</span>
+              </div>
+            )}
             <div>
               <strong>{sessionCount}</strong>
               <span>Sessions hosted</span>
@@ -283,7 +355,7 @@ export const MentorProfilePage = ({
         </div>
         <div className="expertise-panel">
           <div className="expertise-grid">
-            {(mentorTopics.length ? mentorTopics : [mentor.specialty]).map((item, index) => (
+            {mentorTopics.map((item, index) => (
               <div className="expertise-item" key={`${item}-${index}`}>
                 <span className="expertise-icon" aria-hidden="true">
                   {["✣", "⌘", "◎", "♧"][index % 4]}
@@ -303,6 +375,11 @@ export const MentorProfilePage = ({
         </div>
       </section>
 
+      {profileErrorForSelection && (
+        <p className="profile-error" role="alert">
+          {profileErrorForSelection}
+        </p>
+      )}
       <SiteFooter onMentorsClick={onBack} onHomeClick={onHomeClick} />
 
       {/* Session Booking Modal */}

@@ -134,10 +134,6 @@ textarea:focus-visible {
     display: none;
   }
 
-  .theme-toggle-label {
-    display: none;
-  }
-
   .header-button {
     min-height: 40px;
     padding: 8px 12px;
@@ -549,11 +545,6 @@ textarea:focus-visible {
     flex-wrap: wrap;
     width: 100%;
     gap: 8px;
-  }
-
-  .dashboard-search {
-    flex: 1 1 100%;
-    width: auto;
   }
 
   .dashboard-grid {

@@ -31,7 +31,6 @@ export const AdminMentorsPage = () => {
       <div className="admin-page-heading">
         <div>
           <span className="eyebrow">Talent network</span>
-          <h2>Mentor listing</h2>
           <p>Review your mentor community and keep quality high.</p>
         </div>
         <button className="admin-action-button" type="button">

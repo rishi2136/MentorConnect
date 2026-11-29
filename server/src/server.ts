@@ -1,3 +1,5 @@
+import dns from "node:dns/promises";
+dns.setServers(["8.8.8.8"]);
 import "dotenv/config";
 import { createServer } from "node:http";
 import app from "./app.js";

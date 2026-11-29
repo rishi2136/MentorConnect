@@ -143,10 +143,7 @@ export const ConnectionOverviewPage = ({
     <section className="connection-overview">
       <div className="connection-overview-header">
         <div>
-          <span className="eyebrow">
-            {role === "mentor" ? "Mentor workspace" : "Student workspace"}
-          </span>
-          <h2>Welcome, {userName}.</h2>
+          <span className="sr-only">Welcome, {userName}.</span>
           <p>
             {role === "mentor"
               ? "Manage session requests and make it easy for students to book time with you."
@@ -154,7 +151,7 @@ export const ConnectionOverviewPage = ({
           </p>
         </div>
         <button
-          className="button outline small"
+          className="dashboard-badge-button dashboard-badge-secondary"
           type="button"
           onClick={() => setRefreshKey((key) => key + 1)}
           disabled={isLoading}
@@ -166,7 +163,7 @@ export const ConnectionOverviewPage = ({
       <div className="connection-overview-actions">
         {role === "student" && (
           <button
-            className="button"
+            className="dashboard-badge-button dashboard-badge-primary"
             type="button"
             onClick={() => navigate("/mentors")}
           >
@@ -174,12 +171,16 @@ export const ConnectionOverviewPage = ({
           </button>
         )}
         {role === "mentor" && (
-          <button className="button" type="button" onClick={onOpenProfile}>
+          <button
+            className="dashboard-badge-button dashboard-badge-primary"
+            type="button"
+            onClick={onOpenProfile}
+          >
             Set profile and availability
           </button>
         )}
         <button
-          className="button outline"
+          className="dashboard-badge-button dashboard-badge-secondary"
           type="button"
           onClick={onOpenSessions}
         >

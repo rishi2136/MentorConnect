@@ -55,15 +55,6 @@ export const Header = ({
           Find a mentor
         </button>
         {user && (
-          <button
-            className={`header-nav-item ${page === "chat" ? "active" : ""}`}
-            type="button"
-            onClick={() => onNavigate("chat")}
-          >
-            Messages
-          </button>
-        )}
-        {user && (
           <DashboardDropdown
             currentPage={page}
             onNavigate={onNavigate}

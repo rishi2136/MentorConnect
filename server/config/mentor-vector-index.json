@@ -1,0 +1,17 @@
+ {
+  "fields": [
+    {
+      "type": "vector",
+      "path": "searchEmbedding",
+      "numDimensions": 384,
+      "similarity": "cosine"
+    },
+    { "type": "filter", "path": "isAvailable" },
+    { "type": "filter", "path": "yearsOfExperience" },
+    { "type": "filter", "path": "charges" },
+    { "type": "filter", "path": "rating" },
+    { "type": "filter", "path": "languages" },
+    { "type": "filter", "path": "expertise" },
+    { "type": "filter", "path": "availability.dayOfWeek" }
+  ]
+}

@@ -30,7 +30,7 @@ type CallSession = {
   studentId: SessionProfile;
   mentorId: SessionProfile;
 };
-type CurrentUser = { id: string; access: string[] };
+type CurrentUser = { id: string; fullName?: string; access: string[] };
 type SignalMessage = {
   sessionId: string;
   type: "offer" | "answer" | "candidate";
@@ -84,6 +84,7 @@ export const SessionCallPage = () => {
   const [isSocketConnected, setIsSocketConnected] = useState(false);
   const [turnConfigured, setTurnConfigured] = useState<boolean | null>(null);
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
+  const [callStartedAt, setCallStartedAt] = useState<number | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isMicrophoneMuted, setIsMicrophoneMuted] = useState(false);
@@ -215,6 +216,7 @@ export const SessionCallPage = () => {
     setRemoteStream(null);
     setIsMicrophoneMuted(false);
     setIsCameraEnabled(true);
+    setCallStartedAt(null);
     pendingCandidatesRef.current = [];
     iceRestartAttemptsRef.current = 0;
     offerStartedRef.current = false;
@@ -246,6 +248,9 @@ export const SessionCallPage = () => {
       if (peerConnection.connectionState === "connected") {
         iceRestartAttemptsRef.current = 0;
         setCallStatus("connected");
+        setCallStartedAt(
+          (startedAt) => startedAt ?? Date.now() + serverClockOffsetRef.current,
+        );
         setError("");
       } else if (
         peerConnection.connectionState === "connecting" ||
@@ -698,7 +703,7 @@ export const SessionCallPage = () => {
     }
     joinedRef.current = false;
     releaseMediaAndPeer();
-    setCallStatus("idle");
+    setCallStatus("ended");
     setError("");
   };
 
@@ -715,6 +720,11 @@ export const SessionCallPage = () => {
     track.enabled = !track.enabled;
     setIsCameraEnabled(track.enabled);
   };
+
+  const elapsedSeconds = callStartedAt
+    ? Math.max(0, Math.floor((now - callStartedAt) / 1000))
+    : 0;
+  const elapsedLabel = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
 
   if (isLoading) {
     return (
@@ -785,9 +795,18 @@ export const SessionCallPage = () => {
       <section className="session-call-card">
         <CallMediaStage
           counterpart={counterpart}
+            localName={user.fullName ?? "You"}
           localStream={localStream}
           remoteStream={remoteStream}
+            isMicrophoneMuted={isMicrophoneMuted}
+            isCameraEnabled={isCameraEnabled}
         />
+
+          {localStream && (
+            <div className="session-call-timer" aria-label="Call duration">
+              {elapsedLabel}
+            </div>
+          )}
 
         <div className="session-call-status" role="status">
           <span className={isSocketConnected ? "connected" : "disconnected"} />
@@ -840,37 +859,6 @@ export const SessionCallPage = () => {
           </p>
         )}
 
-        {session.status === "accepted" && (
-          <div className="session-call-device-test">
-            <button
-              className="button outline small"
-              type="button"
-              onClick={() => void testDeviceAccess()}
-              disabled={
-                isTestingDevices ||
-                callStatus !== "idle" ||
-                Boolean(localStream)
-              }
-            >
-              {isTestingDevices
-                ? "Checking devices..."
-                : "Test camera & microphone"}
-            </button>
-            {deviceTestMessage && (
-              <p
-                className={
-                  deviceTestMessage.includes("work.")
-                    ? "session-call-device-test-success"
-                    : "session-call-error"
-                }
-                role="status"
-              >
-                {deviceTestMessage}
-              </p>
-            )}
-          </div>
-        )}
-
         <CallControls
           callStatus={callStatus}
           localStream={localStream}
@@ -881,7 +869,25 @@ export const SessionCallPage = () => {
           onLeave={endCall}
           onToggleMicrophone={toggleMicrophone}
           onToggleCamera={toggleCamera}
+          isTestingDevices={isTestingDevices}
+          onTestDevices={() => void testDeviceAccess()}
+          onBackHome={() => {
+            endCall();
+            navigate("/");
+          }}
         />
+        {deviceTestMessage && (
+          <p
+            className={
+              deviceTestMessage.includes("work.")
+                ? "session-call-device-test-success"
+                : "session-call-error"
+            }
+            role="status"
+          >
+            {deviceTestMessage}
+          </p>
+        )}
         <p className="session-call-privacy">
           Your browser will request camera and microphone access when you start
           the call if this site has not already been granted it. Media is

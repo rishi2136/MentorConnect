@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from "express";
 import { Error as MongooseError } from "mongoose";
 import { ApiError } from "../services/api-error.service.js";
 import { AuthenticationError } from "../services/user.service.js";
+import multer from "multer";
 
 export const errorMiddleware: ErrorRequestHandler = (
   error: unknown,
@@ -11,6 +12,16 @@ export const errorMiddleware: ErrorRequestHandler = (
 ) => {
   if (error instanceof ApiError || error instanceof AuthenticationError) {
     res.status(error.statusCode).json({ message: error.message });
+    return;
+  }
+
+  if (error instanceof multer.MulterError) {
+    res.status(400).json({
+      message:
+        error.code === "LIMIT_FILE_SIZE"
+          ? "Profile image must be 3.5 MB or smaller."
+          : "The uploaded profile image is invalid.",
+    });
     return;
   }
 

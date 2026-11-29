@@ -1,3 +1,6 @@
+
+// console.log(await dns.getServers()); to get the current DNS servers being used by Node.js
+
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";

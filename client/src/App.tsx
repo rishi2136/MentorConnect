@@ -16,6 +16,7 @@ import { MentorsPage } from "./pages/MentorsPage";
 import { MentorProfilePage } from "./pages/MentorProfilePage";
 import { type Mentor } from "./data/mentors";
 import { MentorDashboard } from "./mentor-dashboard/MentorDashboard";
+import { MentorOnboardingPage } from "./mentor-dashboard/pages/MentorOnboardingPage";
 import { StudentDashboard } from "./student-dashboard/StudentDashboard";
 import { StudentOnboardingPage } from "./student-dashboard/pages/StudentOnboardingPage";
 import { AdminDashboard } from "./admin-dashboard/AdminDashboard";
@@ -32,6 +33,7 @@ export type Page =
   | "chat"
   | "call"
   | "student-onboarding"
+  | "mentor-onboarding"
   | "mentor-dashboard"
   | "student-dashboard"
   | "admin-dashboard";
@@ -76,6 +78,8 @@ type AppRoutesProps = {
 
 type StudentProfileStatus = "checking" | "incomplete" | "complete" | "error";
 
+type MentorProfileStatus = "checking" | "incomplete" | "complete" | "error";
+
 async function fetchStudentProfileStatus(): Promise<"incomplete" | "complete"> {
   const response = await fetch(apiUrl("/api/students/me"), {
     credentials: "include",
@@ -83,6 +87,31 @@ async function fetchStudentProfileStatus(): Promise<"incomplete" | "complete"> {
   if (response.status === 404) return "incomplete";
   if (!response.ok) throw new Error("Could not check your student profile.");
   return "complete";
+}
+
+async function fetchMentorProfileStatus(): Promise<"incomplete" | "complete"> {
+  const response = await fetch(apiUrl("/api/mentors/me"), {
+    credentials: "include",
+  });
+  if (response.status === 404) return "incomplete";
+  if (!response.ok) throw new Error("Could not check your mentor profile.");
+  const { profile } = (await response.json()) as {
+    profile?: {
+      aboutMe?: string;
+      expertise?: string[];
+      languages?: string[];
+      skills?: string[];
+      charges?: number;
+    };
+  };
+  const isComplete = Boolean(
+    profile?.aboutMe?.trim() &&
+      profile.expertise?.length &&
+      profile.languages?.length &&
+      profile.skills?.length &&
+      typeof profile.charges === "number",
+  );
+  return isComplete ? "complete" : "incomplete";
 }
 
 const AppRoutes = ({
@@ -102,6 +131,8 @@ const AppRoutes = ({
   const [authError, setAuthError] = useState("");
   const [studentProfileStatus, setStudentProfileStatus] =
     useState<StudentProfileStatus>("checking");
+  const [mentorProfileStatus, setMentorProfileStatus] =
+    useState<MentorProfileStatus>("checking");
 
   useEffect(() => {
     if (!userId) return;
@@ -170,6 +201,20 @@ const AppRoutes = ({
               );
             }
           }
+        } else if (result.user.access.includes("mentor")) {
+          try {
+            const profileStatus = await fetchMentorProfileStatus();
+            if (isActive) setMentorProfileStatus(profileStatus);
+          } catch (error) {
+            if (isActive) {
+              setMentorProfileStatus("error");
+              setAuthError(
+                error instanceof Error
+                  ? error.message
+                  : "Could not check your mentor profile.",
+              );
+            }
+          }
         }
       } catch (error) {
         if (isActive) {
@@ -207,6 +252,7 @@ const AppRoutes = ({
     }
     setUser(null);
     setStudentProfileStatus("checking");
+    setMentorProfileStatus("checking");
     setAuthError("");
     navigate("/");
   };
@@ -238,11 +284,49 @@ const AppRoutes = ({
         <div className="chat-workspace-placeholder" role="alert">
           <span>Could not check your student profile.</span>
           <button
-            className="button small"
+            className="icon-button refresh-button"
             type="button"
+            aria-label="Refresh student profile status"
+            title="Refresh student profile status"
             onClick={() => void refreshStudentProfileStatus()}
           >
-            Try again
+            <span aria-hidden="true">↻</span>
+          </button>
+        </div>
+      );
+    }
+    if (requiredRole === "mentor" && mentorProfileStatus === "checking") {
+      return (
+        <div className="chat-workspace-placeholder">
+          Checking your mentor profile...
+        </div>
+      );
+    }
+    if (requiredRole === "mentor" && mentorProfileStatus === "error") {
+      return (
+        <div className="chat-workspace-placeholder" role="alert">
+          <span>Could not check your mentor profile.</span>
+          <button
+            className="icon-button refresh-button"
+            type="button"
+            aria-label="Refresh mentor profile status"
+            title="Refresh mentor profile status"
+            onClick={async () => {
+              setMentorProfileStatus("checking");
+              try {
+                setMentorProfileStatus(await fetchMentorProfileStatus());
+                setAuthError("");
+              } catch (error) {
+                setMentorProfileStatus("error");
+                setAuthError(
+                  error instanceof Error
+                    ? error.message
+                    : "Could not check your mentor profile.",
+                );
+              }
+            }}
+          >
+            <span aria-hidden="true">↻</span>
           </button>
         </div>
       );
@@ -253,6 +337,13 @@ const AppRoutes = ({
       studentProfileStatus === "incomplete"
     ) {
       return <Navigate to="/student-onboarding" replace />;
+    }
+    if (
+      requireStudentProfile &&
+      requiredRole === "mentor" &&
+      mentorProfileStatus === "incomplete"
+    ) {
+      return <Navigate to="/mentor-onboarding" replace />;
     }
     return null;
   };
@@ -266,7 +357,7 @@ const AppRoutes = ({
           ? "admin-dashboard"
           : location.pathname === "/mentors"
             ? "mentors"
-            : location.pathname === "/profile"
+            : location.pathname === "/profile" || location.pathname.startsWith("/profile/")
               ? "profile"
               : location.pathname === "/chat"
                 ? "chat"
@@ -274,6 +365,8 @@ const AppRoutes = ({
                   ? "call"
                   : location.pathname === "/student-onboarding"
                     ? "student-onboarding"
+                    : location.pathname === "/mentor-onboarding"
+                      ? "mentor-onboarding"
                     : "home";
   const goToPage = (nextPage: Page) =>
     navigate(nextPage === "home" ? "/" : `/${nextPage}`);
@@ -282,6 +375,7 @@ const AppRoutes = ({
       {page !== "mentor-dashboard" &&
         page !== "student-dashboard" &&
         page !== "student-onboarding" &&
+        page !== "mentor-onboarding" &&
         page !== "admin-dashboard" && (
           <Header
             page={page}
@@ -316,13 +410,27 @@ const AppRoutes = ({
                 onAuthOpen={setAuthMode}
                 onMentorSelect={(mentor) => {
                   setSelectedMentor(mentor);
-                  navigate("/profile");
+                  navigate(
+                    mentor.profileId ? `/profile/${mentor.profileId}` : "/profile",
+                  );
                 }}
               />
             }
           />
           <Route
             path="/profile"
+            element={
+              <MentorProfilePage
+                mentor={selectedMentor}
+                onBack={() => navigate("/mentors")}
+                onHomeClick={() => navigate("/")}
+                onAuthOpen={setAuthMode}
+                currentUser={user}
+              />
+            }
+          />
+          <Route
+            path="/profile/:mentorProfileId"
             element={
               <MentorProfilePage
                 mentor={selectedMentor}
@@ -351,7 +459,7 @@ const AppRoutes = ({
           <Route
             path="/mentor-dashboard"
             element={
-              dashboardFor("mentor") ?? (
+              dashboardFor("mentor", true) ?? (
                 <MentorDashboard
                   isDark={isDark}
                   onThemeToggle={() => setIsDark((current) => !current)}
@@ -394,6 +502,23 @@ const AppRoutes = ({
             }
           />
           <Route
+            path="/mentor-onboarding"
+            element={
+              dashboardFor("mentor") ??
+              (mentorProfileStatus === "incomplete" ? (
+                <MentorOnboardingPage
+                  onComplete={() => {
+                    setMentorProfileStatus("complete");
+                    setAuthError("");
+                    navigate("/mentor-dashboard", { replace: true });
+                  }}
+                />
+              ) : (
+                <Navigate to="/mentor-dashboard" replace />
+              ))
+            }
+          />
+          <Route
             path="/admin-dashboard"
             element={
               dashboardFor("admin") ?? (
@@ -420,10 +545,23 @@ const AppRoutes = ({
             setAuthMode(null);
             if (authenticatedUser.access.includes("student")) {
               setStudentProfileStatus("checking");
-              await refreshStudentProfileStatus();
-              navigate("/student-dashboard");
+              const profileStatus = await refreshStudentProfileStatus();
+              navigate(
+                profileStatus === "incomplete"
+                  ? "/student-onboarding"
+                  : "/student-dashboard",
+                { replace: true },
+              );
             } else {
-              navigate(`/${destinationFor(authenticatedUser)}`);
+              setMentorProfileStatus("checking");
+              const profileStatus = await fetchMentorProfileStatus();
+              setMentorProfileStatus(profileStatus);
+              navigate(
+                profileStatus === "incomplete"
+                  ? "/mentor-onboarding"
+                  : `/${destinationFor(authenticatedUser)}`,
+                { replace: true },
+              );
             }
           }}
         />

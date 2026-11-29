@@ -7,6 +7,11 @@ import {
   createUser,
 } from "../services/user.service.js";
 import { createDefaultMentorProfile } from "../services/mentor-profile.service.js";
+import {
+  PROFILE_IMAGE_MAX_BYTES,
+  removeProfilePicture,
+  saveProfilePicture,
+} from "../services/profile-picture.service.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null &&  !Array.isArray(value);
@@ -33,13 +38,20 @@ function getBody(value: unknown): Record<string, unknown> {
   return value;
 }
 
-function getPublicUser(user: Express.User) {
+function  getPublicUser(user: Express.User) {
   return {
     id: user.id,
     username: user.username,
     email: user.email,
     fullName: user.fullName,
     access: user.access,
+    profilePic: user.profilePic
+      ? {
+          url: user.profilePic.url,
+          mimeType: user.profilePic.mimeType,
+          size: user.profilePic.size,
+        }
+      : null,
   };
 }
 
@@ -60,7 +72,14 @@ function establishSession(
           return;
         }
 
-        resolve();
+        req.session.save((saveError) => {
+          if (saveError) {
+            reject(saveError);
+            return;
+          }
+
+          resolve();
+        });
       });
     });
   });
@@ -165,4 +184,23 @@ export function getCurrentUser(req: Request, res: Response) {
   }
 
   res.status(200).json({ user: getPublicUser(req.user) });
+}
+
+export async function uploadProfilePicture(req: Request, res: Response) {
+  if (!req.file) {
+    res.status(400).json({ message: "Choose a profile image to upload." });
+    return;
+  }
+
+  const profilePic = await saveProfilePicture(req.user!.id, {
+    buffer: req.file.buffer,
+    mimetype: req.file.mimetype,
+    size: req.file.size,
+  });
+  res.status(200).json({ profilePic });
+}
+
+export async function deleteProfilePicture(req: Request, res: Response) {
+  await removeProfilePicture(req.user!.id);
+  res.status(200).json({ message: "Profile image removed" });
 }

@@ -45,7 +45,6 @@ export const MentorDashboard = ({
           onHomeClick={() => navigate("/")}
           userName={userName}
           onLogout={onLogout}
-          onMessagesClick={() => setActiveItem("Chat")}
         />
         {activeItem === "Chat" ? (
           <MentorChatPage />

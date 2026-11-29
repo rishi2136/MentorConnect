@@ -29,6 +29,8 @@ const mentorProfileRouter = Router();
  *   - dayOfWeek?: number (0 for Sunday through 6 for Saturday)
  *   - availableFrom?: string ("HH:mm" format, e.g. "09:00")
  *   - availableTo?: string ("HH:mm" format, e.g. "17:00")
+ *   - availableOnly?: boolean (default: true)
+ *   - sort?: "recommended" | "sessions" | "name"
  *   - page?: number (default: 1)
  *   - limit?: number (default: 20, max: 100)
  * Response: 200 OK with {

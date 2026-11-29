@@ -53,9 +53,7 @@ export const AdminDashboard = ({
           onThemeToggle={onThemeToggle}
           onHomeClick={onHomeClick}
           userName={userName}
-          workspaceLabel="Admin workspace"
           onLogout={onLogout}
-          onMessagesClick={() => setActiveItem("Chat")}
         />
         {activeItem === "Overview" ? (
           <AdminOverviewPage />

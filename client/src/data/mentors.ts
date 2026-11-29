@@ -1,15 +1,15 @@
 export type Mentor = {
   id: number | string
   name: string
-  role: string
-  company: string
-  specialty: string
-  location: string
-  experience: string
+  role?: string
+  company?: string
+  specialty?: string
+  location?: string
+  experience?: string
   rating: number
   ratingCount?: number
   sessions: number
-  image: string
+  image?: string
   available: boolean
   profileId?: string
   charges?: number

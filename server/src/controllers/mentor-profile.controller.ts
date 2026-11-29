@@ -131,6 +131,20 @@ export async function searchMentors(req: Request, res: Response) {
   ) ?? 20;
   const availableFrom = queryString(req.query.availableFrom, "availableFrom");
   const availableTo = queryString(req.query.availableTo, "availableTo");
+  const sort = queryString(req.query.sort, "sort") ?? "recommended";
+  if (sort !== "recommended" && sort !== "sessions" && sort !== "name") {
+    throw new ApiError("sort must be recommended, sessions, or name", 400);
+  }
+  const availableOnlyValue = queryString(req.query.availableOnly, "availableOnly");
+  const availableOnly = availableOnlyValue === undefined
+    ? true
+    : availableOnlyValue === "true"
+      ? true
+      : availableOnlyValue === "false"
+        ? false
+        : (() => {
+            throw new ApiError("availableOnly must be true or false", 400);
+          })();
 
   if (minPrice !== undefined && minPrice < 0 || maxPrice !== undefined && maxPrice < 0) {
     throw new ApiError("Price filters cannot be negative", 400);
@@ -150,9 +164,16 @@ export async function searchMentors(req: Request, res: Response) {
       throw new ApiError(`${field} must use HH:mm format`, 400);
     }
   }
+  if ((availableFrom === undefined) !== (availableTo === undefined)) {
+    throw new ApiError("availableFrom and availableTo must be provided together", 400);
+  }
+  if (availableFrom !== undefined && availableTo !== undefined && availableFrom >= availableTo) {
+    throw new ApiError("availableFrom must be earlier than availableTo", 400);
+  }
 
   const result = await findMentors({
     query: queryString(req.query.q, "q"),
+    availableOnly,
     languages: parseQueryList(req.query.language, "language"),
     domains: parseQueryList(req.query.domain, "domain"),
     minExperience,
@@ -163,6 +184,7 @@ export async function searchMentors(req: Request, res: Response) {
     dayOfWeek,
     availableFrom,
     availableTo,
+    sort,
     page,
     limit,
   });

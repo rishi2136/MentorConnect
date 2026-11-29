@@ -192,6 +192,24 @@ const mentorProfileSchema = new Schema(
       default: false,
       required: true,
     },
+
+    searchText: {
+      type: String,
+      required: false,
+      select: false,
+    },
+
+    searchEmbedding: {
+      type: [Number],
+      required: false,
+      select: false,
+    },
+
+    embeddingModel: {
+      type: String,
+      required: false,
+      select: false,
+    },
   },
   {
     timestamps: true,
